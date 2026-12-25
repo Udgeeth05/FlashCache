@@ -1,3 +1,4 @@
+
 services:
 
   flashcache:
@@ -14,13 +15,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
       FLASHCACHE_READ_TOKEN: ${FLASHCACHE_READ_TOKEN}
-
       FLASHCACHE_WRITE_TOKEN: ${FLASHCACHE_WRITE_TOKEN}
-
       FLASHCACHE_ADMIN_TOKEN: ${FLASHCACHE_ADMIN_TOKEN}
-
       FLASHCACHE_HMAC_SECRET: ${FLASHCACHE_HMAC_SECRET}
-
       FLASHCACHE_TRACING: ${FLASHCACHE_TRACING}
 
       FLASHCACHE_NODE_URLS: http://flashcache-node-1:8001,http://flashcache-node-2:8002,http://flashcache-node-3:8003
@@ -40,7 +37,6 @@ services:
         condition: service_started
 
     volumes:
-
       - flashcache-data:/app/data
 
     restart: unless-stopped
@@ -63,13 +59,14 @@ services:
       ]
 
     environment:
-
       NODE_ID: node-1
-
       CACHE_CAPACITY: 1000
+      NODE_STATE_FILE: /app/node-data/state.json
+
+    volumes:
+      - node-1-data:/app/node-data
 
     expose:
-
       - "8001"
 
     restart: unless-stopped
@@ -92,13 +89,14 @@ services:
       ]
 
     environment:
-
       NODE_ID: node-2
-
       CACHE_CAPACITY: 1000
+      NODE_STATE_FILE: /app/node-data/state.json
+
+    volumes:
+      - node-2-data:/app/node-data
 
     expose:
-
       - "8002"
 
     restart: unless-stopped
@@ -121,13 +119,14 @@ services:
       ]
 
     environment:
-
       NODE_ID: node-3
-
       CACHE_CAPACITY: 1000
+      NODE_STATE_FILE: /app/node-data/state.json
+
+    volumes:
+      - node-3-data:/app/node-data
 
     expose:
-
       - "8003"
 
     restart: unless-stopped
@@ -140,23 +139,17 @@ services:
     container_name: flashcache-postgres
 
     environment:
-
       POSTGRES_USER: ${POSTGRES_USER}
-
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-
       POSTGRES_DB: ${POSTGRES_DB}
 
     ports:
-
       - "5432:5432"
 
     volumes:
-
       - postgres-data:/var/lib/postgresql/data
 
     healthcheck:
-
       test:
         [
           "CMD-SHELL",
@@ -164,9 +157,7 @@ services:
         ]
 
       interval: 5s
-
       timeout: 5s
-
       retries: 10
 
     restart: unless-stopped
@@ -175,5 +166,8 @@ services:
 volumes:
 
   postgres-data:
-
   flashcache-data:
+
+  node-1-data:
+  node-2-data:
+  node-3-data:

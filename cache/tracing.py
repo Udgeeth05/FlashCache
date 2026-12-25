@@ -1,63 +1,79 @@
+import atexit
 import os
+import sys
+import threading
 
 from opentelemetry import trace
-
 from opentelemetry.sdk.resources import Resource
-
 from opentelemetry.sdk.trace import TracerProvider
-
 from opentelemetry.sdk.trace.export import (
     BatchSpanProcessor,
-    ConsoleSpanExporter
+    ConsoleSpanExporter,
 )
-
-from opentelemetry.instrumentation.fastapi import (
-    FastAPIInstrumentor
-)
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
 
 SERVICE_NAME = "flashcache-api"
 
+_provider = None
+_provider_lock = threading.Lock()
+_configured_apps = set()
+
 
 def configure_tracing(app):
+    global _provider
 
-    resource = Resource.create(
-        {
-            "service.name": SERVICE_NAME,
-            "service.version": "1.0.0"
-        }
-    )
+    with _provider_lock:
+        app_id = id(app)
 
-    provider = TracerProvider(
-        resource=resource
-    )
+        if app_id in _configured_apps:
+            return
 
-    tracing_enabled = os.getenv(
-        "FLASHCACHE_TRACING",
-        "true"
-    ).lower() == "true"
+        if _provider is None:
+            resource = Resource.create({
+                "service.name": SERVICE_NAME,
+                "service.version": "1.0.0",
+            })
 
-    if tracing_enabled:
+            provider = TracerProvider(resource=resource)
 
-        exporter = ConsoleSpanExporter()
+            tracing_enabled = (
+                os.getenv("FLASHCACHE_TRACING", "true").lower()
+                == "true"
+            )
 
-        processor = BatchSpanProcessor(
-            exporter
-        )
+            if tracing_enabled:
+                # Use the original process stream instead of pytest's
+                # temporary captured stdout stream.
+                output_stream = sys.__stdout__ or sys.stderr
 
-        provider.add_span_processor(
-            processor
-        )
+                exporter = ConsoleSpanExporter(
+                    out=output_stream
+                )
 
-    trace.set_tracer_provider(
-        provider
-    )
+                processor = BatchSpanProcessor(exporter)
+                provider.add_span_processor(processor)
 
-    FastAPIInstrumentor.instrument_app(
-        app
-    )
+            trace.set_tracer_provider(provider)
+            _provider = provider
+
+        FastAPIInstrumentor.instrument_app(app)
+        _configured_apps.add(app_id)
 
 
-tracer = trace.get_tracer(
-    SERVICE_NAME
-)
+def shutdown_tracing():
+    global _provider
+
+    with _provider_lock:
+        if _provider is not None:
+            _provider.shutdown()
+            _provider = None
+
+def flush_tracing():
+    """Flush pending telemetry without shutting down the provider."""
+    if _provider is not None:
+        _provider.force_flush(timeout_millis=5000)
+atexit.register(shutdown_tracing)
+
+
+tracer = trace.get_tracer(SERVICE_NAME)
