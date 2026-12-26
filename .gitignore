@@ -22,3 +22,12 @@ Thumbs.db
 
 # Logs
 *.log
+# FlashCache runtime persistence
+data/*.aof
+test_data/*.aof
+integration_data/
+*.aof
+*.snapshot
+
+# Python generated files
+*.py[cod]
