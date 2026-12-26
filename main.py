@@ -5,7 +5,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import Response
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from sqlalchemy import text
-
+from cache.multi_level_cache import MultiLevelCache
 from cache.engine import CacheEngine
 from cache.singleflight import SingleFlight
 from cache.circuit_breaker import CircuitBreaker
@@ -40,8 +40,19 @@ cache = CacheEngine(
 
 # Distributed cache connects to configured nodes.
 # Falls back to the local cache when node URLs are absent.
-product_cache = NetworkDistributedCache.from_environment(
+network_product_cache = NetworkDistributedCache.from_environment(
     fallback_cache=cache
+)
+
+l1_cache = CacheEngine(
+    capacity=500,
+    policy="LRU"
+)
+
+product_cache = MultiLevelCache(
+    l1_cache=l1_cache,
+    l2_cache=network_product_cache,
+    l1_ttl=5
 )
 
 singleflight = SingleFlight()
