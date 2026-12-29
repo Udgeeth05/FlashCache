@@ -280,31 +280,62 @@ class NetworkDistributedCache:
         owners = self._ring_nodes_for_key(key)
         desired_owners = owners[:self.replicas + 1]
 
+        successful = []
+        failed = []
+
         for node in desired_owners:
             if not self._is_node_healthy(node):
+                failed.append(node)
                 continue
 
             try:
-                self._request(
+                result = self._request(
                     "DELETE",
                     self._cache_url(node, key),
                     {"version": version}
                 )
+
+                if result.get("status") in ("deleted", "unchanged"):
+                    successful.append(node)
+                else:
+                    failed.append(node)
+
             except Exception:
-                continue
+                failed.append(node)
 
         if self.fallback_cache is not None:
             self.fallback_cache.delete(key)
 
+        desired = len(desired_owners)
+        fully_deleted = len(successful) == desired
+
         with self._status_lock:
             self._replication_status[key] = {
                 "version": version,
-                "desired": len(desired_owners),
-                "successful": 0,
-                "successful_nodes": [],
-                "failed_nodes": list(desired_owners),
-                "status": "delete_pending_recovery"
+                "desired": desired,
+                "successful": len(successful),
+                "successful_nodes": successful,
+                "failed_nodes": failed,
+                "status": (
+                    "replicated"
+                    if fully_deleted
+                    else "delete_pending_recovery"
+                )
             }
+
+        return {
+            "key": key,
+            "version": version,
+            "successful": len(successful),
+            "desired": desired,
+            "status": (
+                "deleted"
+                if fully_deleted
+                else "delete_pending_recovery"
+            )
+        }
+
+
 
     def repair_once(self):
         healthy_nodes = self.get_healthy_nodes()
