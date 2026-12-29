@@ -42,6 +42,29 @@ cache = CacheEngine(
 )
 
 
+def configure_cache_backend(backend):
+    """Attach the application-wide cache backend to the public cache router."""
+    global cache
+    cache = backend
+
+
+def delete_backend_key(key):
+    """Delete from both cache levels when the multi-level wrapper has no delete."""
+    delete_method = getattr(cache, "delete", None)
+    if callable(delete_method):
+        delete_method(key)
+        return
+
+    # Compatibility fallback for MultiLevelCache implementations that expose
+    # their two levels but do not provide a public delete() method.
+    for level_name in ("l1_cache", "l2_cache"):
+        level = getattr(cache, level_name, None)
+        level_delete = getattr(level, "delete", None)
+        if callable(level_delete):
+            level_delete(key)
+
+
+
 security = SecurityManager()
 
 
@@ -75,7 +98,7 @@ class CacheValue(BaseModel):
 
 def delete_cached_key(key):
 
-    cache.delete(key)
+    delete_backend_key(key)
 
 
 idle_eviction = IdleEvictionManager(
@@ -470,7 +493,7 @@ def delete_cache(
             key
         )
 
-        cache.delete(
+        delete_backend_key(
             cache_key
         )
 

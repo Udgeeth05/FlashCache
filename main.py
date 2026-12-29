@@ -16,7 +16,11 @@ from cache.rate_limiter import TokenBucket
 from cache.persistence import CachePersistence
 from cache.negative_cache import NegativeCache
 from cache.network_distributed_cache import NetworkDistributedCache
-from cache.api import router as cache_router, idle_eviction
+from cache.api import (
+    router as cache_router,
+    idle_eviction,
+    configure_cache_backend,
+)
 from cache.tracing import configure_tracing, tracer, flush_tracing
 from cache.observability import install_request_middleware
 
@@ -54,6 +58,9 @@ product_cache = MultiLevelCache(
     l2_cache=network_product_cache,
     l1_ttl=5
 )
+
+# Make public /v1/cache endpoints use this same multi-level/distributed backend.
+configure_cache_backend(product_cache)
 
 singleflight = SingleFlight()
 
