@@ -6,7 +6,7 @@ import sys
 import time
 import uuid
 from datetime import datetime, timezone
-
+from metrics import metrics
 from fastapi import Request
 
 
@@ -90,10 +90,14 @@ def install_request_middleware(app):
             raise
 
         finally:
-            duration_ms = round(
-                (time.perf_counter() - start_time) * 1000,
-                2,
+            duration = time.perf_counter() - start_time
+
+            metrics.record_http_request(
+                duration,
+                status_code
             )
+
+            duration_ms = round(duration * 1000, 2)
 
             logger.info(
                 "HTTP request completed",
