@@ -31,3 +31,14 @@ integration_data/
 
 # Python generated files
 *.py[cod]
+*.dump
+*.backup
+# Local database backups
+railway_backup.dump
+local_before_restore.dump
+
+# Dashboard dependencies and builds
+dashboard/node_modules/
+dashboard/.next/
+# TypeScript generated files
+*.tsbuildinfo
